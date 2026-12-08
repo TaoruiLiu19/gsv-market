@@ -1,132 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>上传音色 · dsh-gsv 音色市场</title>
-  <style>
-    :root{
-      --accent:#3b82f6;
-      --bg:#fafafa;
-      --card:#ffffff;
-      --text:#1f2328;
-      --muted:#6b7280;
-      --border:#e5e7eb;
-      --danger:#dc2626;
-    }
-    *{box-sizing:border-box;margin:0;padding:0;}
-    body{
-      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-      background:var(--bg);color:var(--text);line-height:1.6;padding:40px 20px 60px;
-    }
-    .wrap{max-width:820px;margin:0 auto;}
-    header{padding:8px 0 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
-    header h1{font-size:26px;font-weight:650;letter-spacing:.4px;}
-    header .back{color:var(--muted);font-size:13px;text-decoration:none;}
-    header .back:hover{color:var(--accent);}
-    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:16px;}
-    .card h2{font-size:15px;font-weight:650;margin-bottom:12px;}
-    .hint{color:var(--muted);font-size:12.5px;margin-top:6px;}
-    .drop{border:2px dashed var(--border);border-radius:12px;padding:26px;text-align:center;color:var(--muted);
-      font-size:13px;cursor:pointer;transition:border-color .15s,background .15s;background:#fbfbfc;}
-    .drop:hover,.drop:focus-visible{border-color:var(--accent);background:#f5f8ff;}
-    .player{margin-top:14px;display:none;}
-    .player audio{width:100%;}
-    label.field{display:block;margin-bottom:12px;}
-    label.field > span{display:block;font-size:12.5px;color:#374151;margin-bottom:5px;font-weight:500;}
-    label.field em{font-style:normal;color:var(--danger);}
-    input:not([type]),select,textarea{
-      width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;
-      background:#fff;color:var(--text);outline:none;
-    }
-    input:not([type]):focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.12);}
-    textarea{min-height:78px;resize:vertical;}
-    .consent{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:#374151;margin:6px 0 4px;}
-    .consent input{margin-top:3px;}
-    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;border-radius:10px;padding:10px 18px;
-      font:inherit;font-size:13.5px;cursor:pointer;background:var(--accent);color:#fff;transition:opacity .15s;}
-    .btn:hover{opacity:.9;}
-    .btn.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
-    .btn:disabled{opacity:.45;cursor:not-allowed;}
-    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;}
-    .status{margin-top:12px;font-size:13px;padding:10px 12px;border-radius:9px;display:none;}
-    .status.show{display:block;}
-    .status.err{background:#fef2f2;color:var(--danger);border:1px solid #fecaca;}
-    .status.info{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}
-    [hidden]{display:none!important;}
-    button.drop{width:100%;font:inherit;color:inherit;}
-    details{margin:14px 0;}
-    summary{cursor:pointer;}
-    .receipt-link{overflow-wrap:anywhere;}
-    footer{color:var(--muted);font-size:12px;text-align:center;margin-top:30px;line-height:1.8;}
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>投稿音色 · dsh-gsv 音色市场</title>
 </head>
 <body>
-  <main class="wrap">
-    <header>
-      <a class="back" href="./index.html">← 返回音色市场</a>
-      <h1>投稿音色</h1>
-    </header>
-
-    <form id="submission">
-      <div class="card">
-        <h2>参考音频</h2>
-        <input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" hidden>
-        <button class="drop" id="drop" type="button" aria-describedby="audioHint">选择音频文件</button>
-        <p class="hint" id="audioHint">支持拖放或录制。请选择 1–30 秒的清晰人声，建议 5–15 秒。</p>
-        <div class="actions">
-          <button class="btn secondary" id="record" type="button">录制一段</button>
-        </div>
-        <div class="player" id="player">
-          <audio id="preview" controls preload="metadata" aria-label="试听参考音频"></audio>
-          <p class="hint" id="audioDuration"></p>
-        </div>
-        <p class="status" id="audioStatus" role="status"></p>
-      </div>
-
-      <div class="card">
-        <label class="field">
-          <span>音频原文 <em>*</em></span>
-          <textarea id="promptText" name="promptText" maxlength="2000" required placeholder="粘贴或输入音频里实际说的话"></textarea>
-        </label>
-        <details>
-          <summary>音色名称、署名和许可（可选）</summary>
-          <label class="field"><span>音色名称</span><input name="name" maxlength="60"></label>
-          <label class="field"><span>公开署名</span><input name="author" maxlength="40"></label>
-          <label class="field"><span>许可</span>
-            <select name="license">
-              <option>作者明确授权分发</option>
-              <option>CC0 1.0（公共领域）</option>
-              <option>CC BY 4.0（署名）</option>
-              <option>CC BY-SA 4.0（署名-相同方式共享）</option>
-            </select>
-          </label>
-        </details>
-        <label class="consent">
-          <input type="checkbox" name="consent" value="yes" required>
-          <span>我拥有此声音的公开分发授权，同意审核通过后公开音频和文案。</span>
-        </label>
-        <div id="challenge"></div>
-        <div class="actions">
-          <button class="btn" id="submit" type="submit" disabled>提交音色</button>
-        </div>
-        <p class="status" id="submitStatus" role="status"></p>
-      </div>
-    </form>
-
-    <section id="receipt" class="card" hidden>
-      <h2 id="receiptTitle" tabindex="-1">投稿进度</h2>
-      <p id="receiptStatus" role="status"></p>
-      <p><a id="receiptLink" class="receipt-link">投稿进度链接</a></p>
-      <div class="actions">
-        <button type="button" class="btn secondary" id="refreshReceipt">刷新进度</button>
-        <a class="btn secondary" id="publishedVoice" hidden>打开音色页</a>
-        <a class="btn secondary" href="./upload.html">提交另一个音色</a>
-      </div>
-    </section>
-
-    <footer><a href="https://github.com/TaoruiLiu19/gsv-market/blob/main/VOICE_MARKET.md">投稿指南</a></footer>
+  <main>
+    <h1>投稿音色</h1>
+    <p>在 GitHub 表单添加 WAV 或 MP3、填写音频原文并提交。附件上传后即公开，请只使用有授权的素材。</p>
+    <p><a id="form" href="https://github.com/TaoruiLiu19/gsv-market/issues/new?template=voice-upload.yml">打开音色投稿表单</a></p>
   </main>
-  <script type="module" src="./assets/upload.mjs"></script>
+  <script>location.replace(document.getElementById('form').href);</script>
 </body>
 </html>

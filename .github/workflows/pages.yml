@@ -8,7 +8,6 @@ on:
     paths:
       - 'index.html'
       - 'upload.html'
-      - 'review.html'
       - 'assets/**'
       - 'voices.json'
       - 'voices/**'
@@ -38,12 +37,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/submissions.test.mjs
+      - run: node --test tests/issue-form.test.mjs
       - uses: actions/configure-pages@v5
       - run: node scripts/build-pages.mjs dist
-        env:
-          SUBMISSIONS_API_URL: ${{ vars.SUBMISSIONS_API_URL }}
-          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -4,13 +4,13 @@
 //   node scripts/submission.mjs validate --body <issue-body.md> --out <dir>
 //   node scripts/submission.mjs publish  --body <issue-body.md> --out <dir> --issue <number>
 //
-// 数据来源：Issue 正文里拖入的 .gsvvoice（= voice.json + speaker.*）。
-// voice.json 是元数据唯一来源；校验通过后由 ffmpeg 统一转码为单声道 64kbps MP3。
+// 支持表单里的 WAV / MP3 附件，以及旧 ZIP 音色包。
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { readZip } from './zip.mjs';
+import { parseVoiceIssue } from './issue-form.mjs';
 
 const REPO = 'TaoruiLiu19/gsv-market';
 const PAGES_BASE = 'https://taoruiliu19.github.io/gsv-market/voices/';
@@ -66,6 +66,10 @@ function extractMeta(files) {
   }
   if (!meta || typeof meta !== 'object') die('voice.json 格式错误');
 
+  return validateMetadata(meta);
+}
+
+function validateMetadata(meta) {
   const name = cleanText(meta.name, MAX_NAME, '名称');
   const author = cleanText(meta.author, MAX_AUTHOR, '作者');
   const license = cleanText(meta.license, 60, '许可');
@@ -99,15 +103,40 @@ function findAttachment(body) {
   return [...new Set(matches)];
 }
 
-async function download(url) {
-  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'gsv-market-submission' } });
-  if (!res.ok) die(`下载附件失败：HTTP ${res.status}`);
-  const length = Number(res.headers.get('content-length') || 0);
-  if (length > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
-  const buffer = Buffer.from(await res.arrayBuffer());
-  if (buffer.length > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
-  if (!(buffer[0] === 0x50 && buffer[1] === 0x4b)) die('附件不是 ZIP/.gsvvoice 文件');
+async function download(url, fetcher, expectZip) {
+  const res = await fetcher(url, {
+    redirect: 'follow', headers: { 'User-Agent': 'gsv-market-submission' }, signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok || !res.body) die('下载附件失败，HTTP ' + res.status);
+  if (Number(res.headers.get('content-length') || 0) > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of res.body) {
+    size += chunk.length;
+    if (size > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
+    chunks.push(chunk);
+  }
+  const buffer = Buffer.concat(chunks, size);
+  if (expectZip && !(buffer[0] === 0x50 && buffer[1] === 0x4b)) die('附件不是 ZIP 音色包');
   return buffer;
+}
+
+async function readLegacyZip(body, zipPath, fetcher) {
+  if (zipPath) {
+    const bytes = readFileSync(zipPath);
+    if (bytes.length > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
+    return bytes;
+  }
+  const attachments = findAttachment(body);
+  if (!attachments.length) {
+    die('旧投稿缺少附件链接。请上传 ZIP 音色包，或使用新表单提交 WAV / MP3。', 'missing-attachment');
+  }
+  let lastError;
+  for (const url of attachments) {
+    try { return await download(url, fetcher, true); }
+    catch (error) { lastError = error; }
+  }
+  throw lastError;
 }
 
 function probe(file) {
@@ -116,7 +145,7 @@ function probe(file) {
   const bin = process.env.FFPROBE_BIN || 'ffprobe';
   const out = run(bin, [
     '-v', 'error',
-    '-show_entries', 'format=duration:stream=codec_type,channels,sample_rate,duration',
+    '-show_entries', 'format=duration,format_name:stream=codec_type,channels,sample_rate,duration',
     '-of', 'json',
     file,
   ]).stdout;
@@ -138,45 +167,33 @@ function nextVersion(version) {
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
 }
 
-async function validate(bodyPath, outDir, root, zipPath) {
+export async function validate(bodyPath, outDir, root, zipPath, { author, fetcher = fetch } = {}) {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
 
-  let zipBytes;
-  if (zipPath) {
-    zipBytes = readFileSync(zipPath);
-    if (zipBytes.length > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
-    if (!(zipBytes[0] === 0x50 && zipBytes[1] === 0x4b)) die('不是 ZIP/.gsvvoice 文件');
+  const body = zipPath ? '' : readFileSync(bodyPath, 'utf8');
+  const direct = parseVoiceIssue(body);
+  let meta;
+  let audio;
+  if (direct) {
+    const bytes = await download(direct.url, fetcher, false);
+    meta = validateMetadata({
+      ...direct,
+      name: direct.name || '社区音色 ' + sha256(bytes).slice(0, 8),
+      author: direct.author || author,
+    });
+    audio = { name: 'speaker.audio', data: bytes };
   } else {
-    const body = readFileSync(bodyPath, 'utf8');
-    const attachments = findAttachment(body);
-    if (attachments.length === 0) {
-      if (/\.gsvvoice\b/i.test(body)) {
-        die('检测到文件名，但没有附件链接：文件没有真正拖进 Issue 正文。请在编辑正文时把 `.gsvvoice` 文件拖进去，确认正文出现文件链接后再保存。');
-      }
-      die('Issue 正文里没有找到附件：请把 `.gsvvoice` 文件拖进正文。');
-    }
-    zipBytes = null;
-    let lastError = null;
-    for (const url of attachments) {
-      try {
-        zipBytes = await download(url);
-        break;
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    if (!zipBytes) die(lastError ? lastError.message : '下载附件失败');
+    const files = readZip(await readLegacyZip(body, zipPath, fetcher));
+    meta = extractMeta(files);
+    audio = pickAudio(files);
   }
-
-  const files = readZip(zipBytes);
-  const meta = extractMeta(files);
-  const audio = pickAudio(files);
   const ext = audio.name.split('.').pop().toLowerCase();
-  const inputPath = join(outDir, `input.${ext}`);
+  const inputPath = join(outDir, 'input.' + ext);
   writeFileSync(inputPath, audio.data);
 
   const info = probe(inputPath);
+  if (direct && !['wav', 'mp3'].includes(info.format?.format_name)) die('参考音频须为 WAV 或 MP3。');
   const stream = (info.streams || []).find((s) => s.codec_type === 'audio');
   if (!stream) die('文件里没有音频轨道');
   const duration = Number(info.format?.duration ?? stream.duration);
@@ -198,10 +215,10 @@ async function validate(bodyPath, outDir, root, zipPath) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (!Array.isArray(manifest.voices)) die('voices.json 缺少 voices 数组');
   const names = new Set(manifest.voices.map((v) => v.name));
-  if (names.has(meta.name)) die(`名称已存在：${meta.name}，请换一个名称`, 'duplicate');
+  if (names.has(meta.name)) die(`名称已存在：${meta.name}，请换一个名称`);
   const hash = sha256(mp3);
   const dup = manifest.voices.find((v) => v.sha256 && (v.sha256.speaker === hash || v.sha256.prompt === hash));
-  if (dup) die(`该音频已存在（音色 ${dup.id}），请勿重复上传`, 'duplicate');
+  if (dup) die(`该音频已存在（音色 ${dup.id}），请勿重复上传`);
 
   const ids = new Set(manifest.voices.map((v) => v.id));
   let id = `voice-${hash.slice(0, 8)}`;
@@ -246,14 +263,11 @@ async function validate(bodyPath, outDir, root, zipPath) {
   console.log(`validated ${id} (${meta.name} by ${meta.author})`);
 }
 
-async function publish(bodyPath, outDir, root, issue, noPush, submissionRef) {
+async function publish(outDir, root, issue, noPush) {
   const status = JSON.parse(readFileSync(join(outDir, 'status.json'), 'utf8'));
   if (!status.ok) die('校验未通过，不能发布');
   const entry = JSON.parse(readFileSync(join(outDir, 'entry.json'), 'utf8'));
-  if (submissionRef) {
-    if (!/^[a-f0-9]{64}$/.test(submissionRef)) die('投稿引用格式无效');
-    entry.submissionRef = submissionRef;
-  }
+  if (/^[1-9][0-9]*$/.test(issue)) entry.submissionIssue = Number(issue);
   const mp3Path = join(outDir, 'voice.mp3');
   const mp3 = readFileSync(mp3Path);
   if (sha256(mp3) !== entry.sha256.speaker) die('音频哈希与校验结果不一致，请重新投稿');
@@ -276,7 +290,7 @@ async function publish(bodyPath, outDir, root, issue, noPush, submissionRef) {
   writeFileSync(join(root, 'build-meta.json'), `{"voicesHash":"${voicesHash}"}\n`);
 
   run('git', ['add', 'voices.json', 'build-meta.json', `voices/${entry.id}.mp3`], { cwd: root });
-  const subject = 'feat(voice): add ' + entry.id + (submissionRef ? '' : ' (#' + issue + ')');
+  const subject = 'feat(voice): add ' + entry.id + ' (#' + issue + ')';
   run('git', ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-m', subject], { cwd: root });
   if (noPush) {
     console.log('skip git push (--no-push)');
@@ -322,10 +336,10 @@ async function main() {
   }
   try {
     if (command === 'validate') {
-      await validate(bodyPath, outDir, root, zipPath);
+      await validate(bodyPath, outDir, root, zipPath, { author: arg('--author') });
     } else if (command === 'publish') {
       const issue = arg('issue', '0');
-      await publish(bodyPath, outDir, root, issue, process.argv.includes('--no-push'), arg('submission-ref'));
+      await publish(outDir, root, issue, process.argv.includes('--no-push'));
     } else {
       die(`未知命令：${command}`);
     }
@@ -333,29 +347,15 @@ async function main() {
     const message = String(error?.message || error);
     mkdirSync(outDir, { recursive: true });
     const validateFailed = command === 'validate';
-    const reason = validateFailed && /附件/.test(message) ? 'missing-attachment' : 'invalid';
-    writeFileSync(join(outDir, 'status.json'), JSON.stringify({
-      ok: false, error: message, reason, reviewReason: error?.cause === 'duplicate' ? 'duplicate' : undefined,
-    }, null, 2) + '\n');
+    const reason = error?.cause === 'missing-attachment' ? 'missing-attachment' : 'invalid';
+    writeFileSync(join(outDir, 'status.json'), JSON.stringify({ ok: false, error: message, reason }, null, 2) + '\n');
     const footer = validateFailed
-      ? [
-          '',
-          '---',
-          '',
-          '### 如何修复',
-          '',
-          '1. 打开上传页重新生成（本地文件已删除时）：https://taoruiliu19.github.io/gsv-market/upload.html',
-          '2. 点击本 Issue 右上角 **Edit**，把 `.gsvvoice` 文件拖进正文（不是只写文件名）',
-          '3. 保存后会自动重新校验；通过后标签会变为 `validated`',
-          '',
-          '> 手机端不方便拖拽附件，建议用桌面浏览器。',
-          '',
-        ].join('\n')
-      : '\n请查看 Actions 日志；修复后重新添加 `approved` 标签重试。\n';
+      ? '\n\n编辑本 Issue 的正文并保存，Actions 会重新校验。新表单请直接上传 WAV / MP3，旧投稿也可继续补充 ZIP 附件。\n'
+      : '\n请查看 Actions 日志后重试。\n';
     writeFileSync(join(outDir, 'error.md'), `### ❌ ${validateFailed ? '投稿未通过' : '发布失败'}\n\n${message}\n${footer}`);
     console.log(`::error::${message}`);
     process.exitCode = 1;
   }
 }
 
-main();
+if (import.meta.main) await main();
