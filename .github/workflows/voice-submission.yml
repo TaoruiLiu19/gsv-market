@@ -23,6 +23,8 @@ jobs:
       !contains(github.event.issue.labels.*.name, 'published') &&
       (github.event.action != 'labeled' || github.event.label.name == 'approved')
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.publish.outcome == 'success' }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
@@ -85,6 +87,7 @@ jobs:
           gh issue edit "$ISSUE_NUMBER" --add-label validated --remove-label invalid --remove-label needs-attachment || true
 
       - name: Publish (approved)
+        id: publish
         if: steps.validate.outcome == 'success' && github.event.action == 'labeled' && github.event.label.name == 'approved'
         run: |
           node scripts/submission.mjs publish \
@@ -121,3 +124,12 @@ jobs:
           elif [ -f "$RUNNER_TEMP/submission/error.md" ]; then
             cat "$RUNNER_TEMP/submission/error.md" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  deploy:
+    needs: process
+    if: needs.process.outputs.published == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

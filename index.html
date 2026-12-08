@@ -70,6 +70,7 @@
     footer{color:var(--muted);font-size:12px;text-align:center;margin-top:36px;}
     .state{color:var(--muted);font-size:13px;padding:40px 0;text-align:center;}
     .hl{color:#dc2626;font-weight:600;}
+    .card.selected{outline:2px solid #3b82f6;outline-offset:3px;}
   </style>
 </head>
 <body>
@@ -79,13 +80,13 @@
       <p class="sub">
         <span>浏览 · 试听 · 获取音色</span>
         <span class="head-actions">
-          <a class="btn-install btn-upload" href="./upload.html">上传音色</a>
-          <a class="btn-install" href="https://github.com/TaoruiLiu19/dsh-gsv" target="_blank" rel="noopener">前往插件仓库</a>
+          <a class="btn-install btn-upload" href="./upload.html">投稿音色</a>
+          <a class="btn-install" href="https://github.com/TaoruiLiu19/dsh-gsv" target="_blank" rel="noopener">GitHub · 给 dsh-gsv 点星</a>
         </span>
       </p>
     </header>
     <main id="list"><div class="state">加载中…</div></main>
-    <footer>试听仅供参考，克隆音色以安装后合成为准 · 清单版本 <span id="ver" style="font-variant-numeric:tabular-nums">—</span> · <a href="./VOICE_MARKET.html" style="color:inherit;">投稿指南</a></footer>
+    <footer>试听仅供参考，克隆音色以安装后合成为准 · 清单版本 <span id="ver" style="font-variant-numeric:tabular-nums">—</span> · <a href="https://github.com/TaoruiLiu19/gsv-market/blob/main/VOICE_MARKET.md" style="color:inherit;">投稿指南</a></footer>
   </div>
   <div class="toast" id="toast"></div>
   <audio id="dummyA" preload="none"></audio>
@@ -161,7 +162,8 @@
           </div>
           <div class="actions">
             <button class="btn" data-role="download" data-src="${esc(src)}" data-raw="${esc(v.speaker)}" data-name="${esc(v.id + ".mp3")}">下载音频</button>
-            <button class="btn" data-role="install-cmd" data-id="${esc(v.id)}">复制安装命令</button>
+            <button class="btn" data-role="install-cmd" data-id="${esc(v.id)}">复制 DSH 安装指令</button>
+            <button class="btn" data-role="share" data-id="${esc(v.id)}">分享音色</button>
           </div>
         </article>`;
       }).join("");
@@ -169,6 +171,28 @@
       bindAudio();
       bindDownload();
       bindInstallCmd();
+      bindShare();
+      const selected = new URL(location.href).searchParams.get("voice");
+      const card = [...list.querySelectorAll(".card")].find(item => item.dataset.id === selected);
+      if(card){
+        card.classList.add("selected");
+        card.scrollIntoView({block:"center"});
+      }
+    }
+
+    function bindShare(){
+      document.querySelectorAll('[data-role="share"]').forEach(button=>{
+        button.addEventListener("click", async ()=>{
+          const url = new URL("./", location.href);
+          url.searchParams.set("voice", button.dataset.id);
+          try {
+            await navigator.clipboard.writeText(url.href);
+            toast("已复制音色链接");
+          } catch {
+            location.href = url.href;
+          }
+        });
+      });
     }
 
     // 单一共享 audio，冒充单播放实例，点击即切。

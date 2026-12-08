@@ -29,8 +29,8 @@ function arg(name, fallback = null) {
   return process.argv[index + 1];
 }
 
-function die(message) {
-  throw new Error(message);
+function die(message, reviewReason) {
+  throw new Error(message, { cause: reviewReason });
 }
 
 function run(bin, args, options = {}) {
@@ -198,10 +198,10 @@ async function validate(bodyPath, outDir, root, zipPath) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (!Array.isArray(manifest.voices)) die('voices.json 缺少 voices 数组');
   const names = new Set(manifest.voices.map((v) => v.name));
-  if (names.has(meta.name)) die(`名称已存在：${meta.name}，请换一个名称`);
+  if (names.has(meta.name)) die(`名称已存在：${meta.name}，请换一个名称`, 'duplicate');
   const hash = sha256(mp3);
   const dup = manifest.voices.find((v) => v.sha256 && (v.sha256.speaker === hash || v.sha256.prompt === hash));
-  if (dup) die(`该音频已存在（音色 ${dup.id}），请勿重复上传`);
+  if (dup) die(`该音频已存在（音色 ${dup.id}），请勿重复上传`, 'duplicate');
 
   const ids = new Set(manifest.voices.map((v) => v.id));
   let id = `voice-${hash.slice(0, 8)}`;
@@ -246,10 +246,14 @@ async function validate(bodyPath, outDir, root, zipPath) {
   console.log(`validated ${id} (${meta.name} by ${meta.author})`);
 }
 
-async function publish(bodyPath, outDir, root, issue, noPush) {
+async function publish(bodyPath, outDir, root, issue, noPush, submissionRef) {
   const status = JSON.parse(readFileSync(join(outDir, 'status.json'), 'utf8'));
   if (!status.ok) die('校验未通过，不能发布');
   const entry = JSON.parse(readFileSync(join(outDir, 'entry.json'), 'utf8'));
+  if (submissionRef) {
+    if (!/^[a-f0-9]{64}$/.test(submissionRef)) die('投稿引用格式无效');
+    entry.submissionRef = submissionRef;
+  }
   const mp3Path = join(outDir, 'voice.mp3');
   const mp3 = readFileSync(mp3Path);
   if (sha256(mp3) !== entry.sha256.speaker) die('音频哈希与校验结果不一致，请重新投稿');
@@ -272,7 +276,8 @@ async function publish(bodyPath, outDir, root, issue, noPush) {
   writeFileSync(join(root, 'build-meta.json'), `{"voicesHash":"${voicesHash}"}\n`);
 
   run('git', ['add', 'voices.json', 'build-meta.json', `voices/${entry.id}.mp3`], { cwd: root });
-  run('git', ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-m', `feat(voice): add ${entry.id} (#${issue})`], { cwd: root });
+  const subject = 'feat(voice): add ' + entry.id + (submissionRef ? '' : ' (#' + issue + ')');
+  run('git', ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-m', subject], { cwd: root });
   if (noPush) {
     console.log('skip git push (--no-push)');
   } else {
@@ -320,7 +325,7 @@ async function main() {
       await validate(bodyPath, outDir, root, zipPath);
     } else if (command === 'publish') {
       const issue = arg('issue', '0');
-      await publish(bodyPath, outDir, root, issue, process.argv.includes('--no-push'));
+      await publish(bodyPath, outDir, root, issue, process.argv.includes('--no-push'), arg('submission-ref'));
     } else {
       die(`未知命令：${command}`);
     }
@@ -329,7 +334,9 @@ async function main() {
     mkdirSync(outDir, { recursive: true });
     const validateFailed = command === 'validate';
     const reason = validateFailed && /附件/.test(message) ? 'missing-attachment' : 'invalid';
-    writeFileSync(join(outDir, 'status.json'), JSON.stringify({ ok: false, error: message, reason }, null, 2) + '\n');
+    writeFileSync(join(outDir, 'status.json'), JSON.stringify({
+      ok: false, error: message, reason, reviewReason: error?.cause === 'duplicate' ? 'duplicate' : undefined,
+    }, null, 2) + '\n');
     const footer = validateFailed
       ? [
           '',
