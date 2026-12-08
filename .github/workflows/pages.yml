@@ -1,0 +1,47 @@
+name: Deploy voice market
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'upload.html'
+      - 'assets/**'
+      - 'voices.json'
+      - 'voices/**'
+      - 'scripts/build-pages.mjs'
+      - '.github/workflows/pages.yml'
+
+concurrency:
+  group: gsv-market-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/issue-form.test.mjs
+      - uses: actions/configure-pages@v5
+      - run: node scripts/build-pages.mjs dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+        id: deployment

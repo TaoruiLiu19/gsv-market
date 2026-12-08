@@ -1,0 +1,39 @@
+name: 投稿音色
+description: 添加一段 WAV 或 MP3，填写原文，提交后由维护者试听审核。
+title: "[音色投稿] "
+body:
+  - type: markdown
+    attributes:
+      value: 这里是公开投稿。附件上传到 GitHub 后即可被他人访问，请只提交有权公开分发的音频。
+  - type: textarea
+    id: audio
+    attributes:
+      label: 参考音频
+      description: 使用输入框下方的附件按钮或拖入一个 WAV / MP3 文件。音频需为 1–30 秒，文件不超过 15 MB。
+      placeholder: 等待输入框出现附件链接后再提交。
+    validations:
+      required: true
+  - type: textarea
+    id: transcript
+    attributes:
+      label: 音频原文
+      description: 粘贴音频里实际说的话。
+    validations:
+      required: true
+  - type: input
+    id: voice-name
+    attributes:
+      label: 音色名称（选填）
+      placeholder: 留空会自动生成名称
+  - type: input
+    id: author
+    attributes:
+      label: 公开署名（选填）
+      placeholder: 留空会使用 GitHub 用户名
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: 授权确认
+      options:
+        - label: 我确认拥有此声音的公开分发授权，同意审核通过后在音色市场公开展示与分发。
+          required: true
