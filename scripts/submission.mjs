@@ -184,10 +184,11 @@ export async function validate(bodyPath, outDir, root, zipPath, { author, fetche
   let audio;
   if (direct) {
     const bytes = await download(direct.url, fetcher, false);
+    const fallbackAuthor = typeof author === 'string' && author.trim() ? author.trim() : '匿名';
     meta = validateMetadata({
       ...direct,
       name: direct.name || '社区音色 ' + sha256(bytes).slice(0, 8),
-      author: direct.author || author,
+      author: direct.author || fallbackAuthor,
     });
     audio = { name: 'speaker.audio', data: bytes };
   } else {
@@ -349,7 +350,7 @@ async function main() {
   }
   try {
     if (command === 'validate') {
-      await validate(bodyPath, outDir, root, zipPath, { author: arg('--author') });
+      await validate(bodyPath, outDir, root, zipPath, { author: arg('author') });
     } else if (command === 'publish') {
       const issue = arg('issue', '0');
       await publish(outDir, root, issue, process.argv.includes('--no-push'));

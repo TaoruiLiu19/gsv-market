@@ -70,6 +70,9 @@ test('direct and legacy samples reach the same manifest writer, with format and 
     assert.equal(entry.author, 'gh-user');
     assert.equal(entry.promptText, '这是音频的原文。\n\n下一段。');
     assert.deepEqual(entry.sha256.speaker, entry.sha256.prompt);
+    await validate(body, out, root, null, { fetcher });
+    const anonymous = JSON.parse(await readFile(join(out, 'entry.json'), 'utf8'));
+    assert.equal(anonymous.author, '匿名');
     process.env.GSV_FAKE_PROBE = probe('ogg');
     await assert.rejects(validate(body, out, root, null, { author: 'gh-user', fetcher }), /须为 WAV 或 MP3/);
     await assert.rejects(validate(body, out, root, null, {
