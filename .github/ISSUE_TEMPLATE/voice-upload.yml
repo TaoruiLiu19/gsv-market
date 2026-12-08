@@ -14,7 +14,7 @@ body:
     id: audio
     attributes:
       label: 参考音频
-      description: 把 WAV 或 MP3 拖进下面的输入框，或点输入框下方的回形针选择文件。看到文件链接后再提交。
+      description: 把 WAV 或 MP3 拖进下面的输入框，或点输入框下方的附件提示（Attach files）选择文件。看到文件链接后再提交。
       placeholder: 拖入音频文件，等待出现 [文件名](https://github.com/user-attachments/...) 链接。
     validations:
       required: true
