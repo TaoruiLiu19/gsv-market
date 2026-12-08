@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readZip } from './zip.mjs';
 import { parseVoiceIssue } from './issue-form.mjs';
 
@@ -107,29 +108,35 @@ async function download(url, fetcher, expectZip) {
   const res = await fetcher(url, {
     redirect: 'follow', headers: { 'User-Agent': 'gsv-market-submission' }, signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok || !res.body) die('下载附件失败，HTTP ' + res.status);
-  if (Number(res.headers.get('content-length') || 0) > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
+  if (!res.ok || !res.body) {
+    die(`附件下载失败（HTTP ${res.status}）。请确认音频已真正上传，或把文件重新拖进「参考音频」后再保存。`);
+  }
+  if (Number(res.headers.get('content-length') || 0) > MAX_UPLOAD_BYTES) {
+    die('附件超过 15MB 上限，请剪短或压缩成 MP3 后重新上传。');
+  }
   const chunks = [];
   let size = 0;
   for await (const chunk of res.body) {
     size += chunk.length;
-    if (size > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
+    if (size > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限，请剪短或压缩成 MP3 后重新上传。');
     chunks.push(chunk);
   }
   const buffer = Buffer.concat(chunks, size);
-  if (expectZip && !(buffer[0] === 0x50 && buffer[1] === 0x4b)) die('附件不是 ZIP 音色包');
+  if (expectZip && !(buffer[0] === 0x50 && buffer[1] === 0x4b)) {
+    die('附件不是 ZIP 音色包。新投稿请直接上传 WAV / MP3，旧投稿请附 .gsvvoice 压缩包。');
+  }
   return buffer;
 }
 
 async function readLegacyZip(body, zipPath, fetcher) {
   if (zipPath) {
     const bytes = readFileSync(zipPath);
-    if (bytes.length > MAX_UPLOAD_BYTES) die('附件超过 15MB 上限');
+    if (bytes.length > MAX_UPLOAD_BYTES) die('音色包超过 15MB 上限，请剪短音频后重新打包。');
     return bytes;
   }
   const attachments = findAttachment(body);
   if (!attachments.length) {
-    die('旧投稿缺少附件链接。请上传 ZIP 音色包，或使用新表单提交 WAV / MP3。', 'missing-attachment');
+    die('正文里没有找到附件链接。请把 WAV / MP3 拖进「参考音频」输入框，等出现文件链接后再保存；旧投稿也可以继续附 .gsvvoice 压缩包。', 'missing-attachment');
   }
   let lastError;
   for (const url of attachments) {
@@ -193,16 +200,22 @@ export async function validate(bodyPath, outDir, root, zipPath, { author, fetche
   writeFileSync(inputPath, audio.data);
 
   const info = probe(inputPath);
-  if (direct && !['wav', 'mp3'].includes(info.format?.format_name)) die('参考音频须为 WAV 或 MP3。');
+  if (direct && !['wav', 'mp3'].includes(info.format?.format_name)) {
+    die(`参考音频须为 WAV 或 MP3（当前格式：${info.format?.format_name || '未知'}）。请转换格式后再上传。`);
+  }
   const stream = (info.streams || []).find((s) => s.codec_type === 'audio');
-  if (!stream) die('文件里没有音频轨道');
+  if (!stream) die('文件里没有音频轨道，请确认上传的是音频文件。');
   const duration = Number(info.format?.duration ?? stream.duration);
-  if (!Number.isFinite(duration) || duration < MIN_DURATION) die(`音频过短（至少 ${MIN_DURATION} 秒）`);
-  if (duration > MAX_DURATION + 0.5) die(`音频过长（上限 ${MAX_DURATION} 秒，当前 ${duration.toFixed(1)} 秒）`);
+  if (!Number.isFinite(duration) || duration < MIN_DURATION) {
+    die(`音频 ${Number.isFinite(duration) ? duration.toFixed(1) : '0'} 秒，太短（至少 ${MIN_DURATION} 秒）。请上传 ${MIN_DURATION} 秒以上的清晰语音。`);
+  }
+  if (duration > MAX_DURATION + 0.5) {
+    die(`音频 ${duration.toFixed(1)} 秒，超过 ${MAX_DURATION} 秒上限。请剪到 ${MAX_DURATION} 秒以内（建议 5–15 秒）后重新上传。`);
+  }
   const channels = Number(stream.channels || 0);
-  if (channels > 2) die('音频声道数过多（最多 2 声道）');
+  if (channels > 2) die(`音频有 ${channels} 个声道，最多支持 2 个。请导出单声道或立体声后再上传。`);
   const sampleRate = Number(stream.sample_rate || 0);
-  if (sampleRate < 16000) die(`采样率过低（至少 16kHz，当前 ${sampleRate}Hz）`);
+  if (sampleRate < 16000) die(`采样率 ${sampleRate}Hz 太低（至少 16kHz）。请重新录音或导出更高采样率的音频。`);
 
   const outputPath = join(outDir, 'voice.mp3');
   transcode(inputPath, outputPath);
@@ -215,10 +228,10 @@ export async function validate(bodyPath, outDir, root, zipPath, { author, fetche
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (!Array.isArray(manifest.voices)) die('voices.json 缺少 voices 数组');
   const names = new Set(manifest.voices.map((v) => v.name));
-  if (names.has(meta.name)) die(`名称已存在：${meta.name}，请换一个名称`);
+  if (names.has(meta.name)) die(`音色名称「${meta.name}」已被使用，请在「音色名称」里换一个名字后重新提交。`);
   const hash = sha256(mp3);
   const dup = manifest.voices.find((v) => v.sha256 && (v.sha256.speaker === hash || v.sha256.prompt === hash));
-  if (dup) die(`该音频已存在（音色 ${dup.id}），请勿重复上传`);
+  if (dup) die(`这段音频已经在音色市场里（${dup.id}），无需重复投稿。`);
 
   const ids = new Set(manifest.voices.map((v) => v.id));
   let id = `voice-${hash.slice(0, 8)}`;
@@ -257,7 +270,7 @@ export async function validate(bodyPath, outDir, root, zipPath, { author, fetche
       `- **音色 ID**：\`${id}\``,
       `- **提示文本**：${meta.promptText ? meta.promptText.slice(0, 80) : '（空，引擎将尝试自动转写）'}`,
       '',
-      '维护者试听确认后，给本 Issue 添加 `approved` 标签即可发布到音色市场。',
+      '维护者试听后会给本 Issue 添加 `approved` 标签，随后自动上架并在本 Issue 回复市场链接。',
     ].join('\n') + '\n',
   );
   console.log(`validated ${id} (${meta.name} by ${meta.author})`);
@@ -350,7 +363,7 @@ async function main() {
     const reason = error?.cause === 'missing-attachment' ? 'missing-attachment' : 'invalid';
     writeFileSync(join(outDir, 'status.json'), JSON.stringify({ ok: false, error: message, reason }, null, 2) + '\n');
     const footer = validateFailed
-      ? '\n\n编辑本 Issue 的正文并保存，Actions 会重新校验。新表单请直接上传 WAV / MP3，旧投稿也可继续补充 ZIP 附件。\n'
+      ? '\n\n**怎么改**：点本 Issue 右上角 **Edit**，修正后保存，会自动重新校验（不用重开 Issue）。\n\n投稿指南：https://github.com/TaoruiLiu19/gsv-market/blob/main/VOICE_MARKET.md\n'
       : '\n请查看 Actions 日志后重试。\n';
     writeFileSync(join(outDir, 'error.md'), `### ❌ ${validateFailed ? '投稿未通过' : '发布失败'}\n\n${message}\n${footer}`);
     console.log(`::error::${message}`);
@@ -358,4 +371,5 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+

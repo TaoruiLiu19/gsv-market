@@ -1,39 +1,48 @@
 name: 投稿音色
-description: 添加一段 WAV 或 MP3，填写原文，提交后由维护者试听审核。
+description: 上传 1–30 秒的 WAV 或 MP3，填写音频原文，提交后由维护者试听审核。
 title: "[音色投稿] "
 body:
   - type: markdown
     attributes:
-      value: 这里是公开投稿。附件上传到 GitHub 后即可被他人访问，请只提交有权公开分发的音频。
+      value: |
+        **三步提交**：把音频拖进「参考音频」→ 填写「音频原文」→ 勾选授权并提交。
+
+        - 只收 **WAV / MP3**，**1–30 秒**（建议 5–15 秒），**≤ 15 MB**；手机语音备忘录的 m4a 请先转换。
+        - 拖入文件后，**一定要等输入框里出现文件链接再提交**。附件上传后即公开可访问，请只提交有权公开分发的音频。
+        - 机器人会在 1 分钟左右自动校验，结果和上架进度都在这条 Issue 里更新。详见[投稿指南](https://github.com/TaoruiLiu19/gsv-market/blob/main/VOICE_MARKET.md)。
   - type: textarea
     id: audio
     attributes:
       label: 参考音频
-      description: 使用输入框下方的附件按钮或拖入一个 WAV / MP3 文件。音频需为 1–30 秒，文件不超过 15 MB。
-      placeholder: 等待输入框出现附件链接后再提交。
+      description: 把 WAV 或 MP3 拖进下面的输入框，或点输入框下方的回形针选择文件。看到文件链接后再提交。
+      placeholder: 拖入音频文件，等待出现 [文件名](https://github.com/user-attachments/...) 链接。
     validations:
       required: true
   - type: textarea
     id: transcript
     attributes:
       label: 音频原文
-      description: 粘贴音频里实际说的话。
+      description: 逐字粘贴音频里实际说的话，用于音色参考，不要写描述。
+      placeholder: 例如：早上好呀，今天也要加油哦。
     validations:
       required: true
   - type: input
     id: voice-name
     attributes:
       label: 音色名称（选填）
-      placeholder: 留空会自动生成名称
+      description: 市场卡片上的名字，不超过 60 字；留空会自动生成。
+      placeholder: 例如：温柔女声
   - type: input
     id: author
     attributes:
       label: 公开署名（选填）
-      placeholder: 留空会使用 GitHub 用户名
+      description: 展示在卡片上的作者名，不超过 40 字；留空使用 GitHub 用户名。
+      placeholder: 例如：小陈
   - type: checkboxes
     id: consent
     attributes:
       label: 授权确认
+      description: 必须勾选后才能提交。
       options:
         - label: 我确认拥有此声音的公开分发授权，同意审核通过后在音色市场公开展示与分发。
           required: true

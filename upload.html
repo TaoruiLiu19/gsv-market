@@ -4,13 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>投稿音色 · dsh-gsv 音色市场</title>
+  <style>
+    :root{--accent:#3b82f6;--green:#10b981;--bg:#fafafa;--card:#fff;--text:#1f2328;--muted:#6b7280;--border:#e5e7eb;}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.75;padding:36px 18px 60px;}
+    .wrap{max-width:680px;margin:0 auto;}
+    h1{font-size:26px;font-weight:650;letter-spacing:.5px;}
+    .sub{color:var(--muted);font-size:14px;margin-top:6px;}
+    .btn{display:inline-block;background:var(--green);color:#fff;text-decoration:none;padding:12px 26px;border-radius:24px;font-size:15px;font-weight:600;transition:opacity .15s;}
+    .btn:hover{opacity:.88;}
+    .btn.secondary{background:#fff;color:var(--text);border:1px solid var(--border);font-weight:500;font-size:13px;padding:8px 18px;}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;margin-top:20px;}
+    h2{font-size:16px;font-weight:600;margin-bottom:10px;}
+    ol,ul{padding-left:22px;}
+    li{margin:6px 0;}
+    code{background:#f3f4f6;border-radius:4px;padding:1px 5px;font-size:13px;}
+    table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;}
+    th,td{border-bottom:1px solid var(--border);padding:8px 6px;text-align:left;vertical-align:top;}
+    th{color:var(--muted);font-weight:500;width:88px;}
+    .note{color:var(--muted);font-size:13px;margin-top:10px;}
+    .warn{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:13px;color:#92400e;margin-top:10px;}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px;}
+    footer{margin-top:28px;text-align:center;font-size:12px;color:var(--muted);}
+    a{color:var(--accent);}
+  </style>
 </head>
 <body>
-  <main>
+  <div class="wrap">
     <h1>投稿音色</h1>
-    <p>在 GitHub 表单添加 WAV 或 MP3、填写音频原文并提交。附件上传后即公开，请只使用有授权的素材。</p>
-    <p><a id="form" href="https://github.com/TaoruiLiu19/gsv-market/issues/new?template=voice-upload.yml">打开音色投稿表单</a></p>
-  </main>
-  <script>location.replace(document.getElementById('form').href);</script>
+    <p class="sub">全程在 GitHub 上完成：上传音频 → 填写原文 → 自动校验 → 维护者试听后自动上架。</p>
+
+    <div class="actions">
+      <a class="btn" href="https://github.com/TaoruiLiu19/gsv-market/issues/new?template=voice-upload.yml">打开投稿表单</a>
+      <a class="btn secondary" href="./index.html">返回音色市场</a>
+    </div>
+
+    <div class="card">
+      <h2>三步提交</h2>
+      <ol>
+        <li>把 <strong>WAV 或 MP3</strong> 拖进表单的「参考音频」输入框（或点回形针选择文件），等输入框里出现文件链接。</li>
+        <li>在「音频原文」里逐字粘贴音频中实际说的话；音色名称和署名可留空。</li>
+        <li>勾选授权确认，提交。机器人会在 1 分钟左右评论校验结果。</li>
+      </ol>
+      <div class="warn">附件上传后即公开可访问，请只提交你有权公开分发的录音。手机语音备忘录的 m4a 请先转成 WAV / MP3。</div>
+    </div>
+
+    <div class="card">
+      <h2>音频要求</h2>
+      <table>
+        <tr><th>格式</th><td>WAV 或 MP3</td></tr>
+        <tr><th>时长</th><td>1–30 秒，建议 5–15 秒</td></tr>
+        <tr><th>大小</th><td>不超过 15 MB</td></tr>
+        <tr><th>内容</th><td>单人说话、吐字清晰、无背景音乐；原文与音频一致</td></tr>
+        <tr><th>授权</th><td>本人录音，或已获得作者允许公开分发</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>常见问题</h2>
+      <ul>
+        <li><strong>提示「正文缺少附件」</strong>：文件没真正上传。点 Issue 右上角 <em>Edit</em>，把音频重新拖进「参考音频」框，等出现链接后保存即可自动重新校验。</li>
+        <li><strong>提示音频过长</strong>：剪到 30 秒以内再上传（手机录音机自带的裁剪即可）。</li>
+        <li><strong>提示格式不支持</strong>：只支持 WAV / MP3；iPhone 语音备忘录请先导出为 WAV / MP3。</li>
+        <li><strong>附件拖不进去</strong>：建议用桌面浏览器；部分手机浏览器对表单附件支持不好。</li>
+      </ul>
+      <p class="note">完整说明：<a href="https://github.com/TaoruiLiu19/gsv-market/blob/main/VOICE_MARKET.md">投稿指南</a></p>
+    </div>
+
+    <footer>dsh-gsv 音色市场 · 投稿与上架由 GitHub Issues 和 Actions 完成</footer>
+  </div>
 </body>
 </html>

@@ -18,6 +18,7 @@ jobs:
        contains(github.event.issue.body, '### 音色包')) &&
       (github.event.action != 'labeled' || github.event.label.name == 'approved')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       issues: write
@@ -72,7 +73,7 @@ jobs:
           node scripts/submission.mjs validate --body "$RUNNER_TEMP/issue-body.md" --author "$AUTHOR" --out "$RUNNER_TEMP/submission"
 
       - name: Report validation result
-        if: steps.validate.outcome == 'success' && github.event.action != 'labeled' || steps.validate.outcome == 'failure'
+        if: (steps.validate.outcome == 'success' && github.event.action != 'labeled') || steps.validate.outcome == 'failure'
         run: |
           if [ "${{ steps.validate.outcome }}" = "success" ]; then
             gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/submission/summary.md"

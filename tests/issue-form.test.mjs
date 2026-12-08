@@ -35,6 +35,12 @@ test('form requires one GitHub upload, original words and checked authorization'
   assert.throws(() => parseVoiceIssue(form({ consent: authorized.replace('[x]', '[ ]') })), /授权/);
 });
 
+test('accepts the uppercase X that GitHub writes for checked boxes', () => {
+  const result = parseVoiceIssue(form({ consent: authorized.replace('[x]', '[X]') }));
+  assert.equal(result.consent, true);
+  assert.equal(result.url, url);
+});
+
 test('direct and legacy samples reach the same manifest writer, with format and size checks', async () => {
   const root = await mkdtemp(join(tmpdir(), 'gsv-form-test-'));
   const originalProbe = process.env.GSV_FAKE_PROBE;

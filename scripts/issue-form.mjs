@@ -15,10 +15,10 @@ export function parseVoiceIssue(body) {
     fields.set(key, value === '_No response_' ? '' : value);
   }
   const urls = [...new Set((fields.get('参考音频') || '').match(attachment) || [])];
-  if (!urls.length) throw new Error('请把 WAV 或 MP3 上传到「参考音频」栏，等待附件链接出现。', {
+  if (!urls.length) throw new Error('没有在「参考音频」里找到附件。请把 WAV / MP3 拖进该输入框，等出现文件链接后再保存。', {
     cause: 'missing-attachment',
   });
-  if (urls.length !== 1) throw new Error('一份投稿请保留一个参考音频附件。');
+  if (urls.length !== 1) throw new Error('一份投稿只能有一个参考音频，请删除多余的附件。');
   const promptText = fields.get('音频原文');
   if (!promptText) throw new Error('请填写音频里实际说的话。');
   const authorized = (fields.get('授权确认') || '').split('\n')
