@@ -49,6 +49,29 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "这是语音插件吗？",
+        "acceptedAnswer": { "@type": "Answer", "text": "是。它把 DSH 的回复或选中段落读出来，也能在设置里挑音色、调语速。" }
+      },
+      {
+        "@type": "Question",
+        "name": "能做有声书吗？",
+        "acceptedAnswer": { "@type": "Answer", "text": "能。工作台支持 TXT、Markdown、EPUB，自动分角色、逐句校对、断点续听，导出 SRT 和 M4B。" }
+      },
+      {
+        "@type": "Question",
+        "name": "一定要本地显卡吗？",
+        "acceptedAnswer": { "@type": "Answer", "text": "Edge、DeepSeek 和 OpenAI 兼容服务不需要。本地 GSV 声音克隆建议有 NVIDIA 显卡，并准备好模型文件。" }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <div class="wrap">
