@@ -7,10 +7,14 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'plugin.html'
       - 'upload.html'
       - 'assets/**'
       - 'voices.json'
       - 'voices/**'
+      - 'robots.txt'
+      - 'sitemap.xml'
+      - 'llms.txt'
       - 'scripts/build-pages.mjs'
       - '.github/workflows/pages.yml'
 

@@ -1,0 +1,8 @@
+# dsh-gsv-tts
+
+> DSH 语音插件与有声书插件。在 DeepSeek Harness 里朗读回复，或把 TXT、Markdown、EPUB 制作成多角色有声书；支持 Edge、本地 GSV-TTS-Lite、DeepSeek 官方语音和 OpenAI 兼容服务。
+
+- 插件介绍：https://taoruiliu19.github.io/gsv-market/plugin.html
+- 源码与使用指南：https://github.com/TaoruiLiu19/dsh-gsv
+- 音色市场：https://taoruiliu19.github.io/gsv-market/
+- DSH 0.3 安装包：https://github.com/chenyunian83/dsh-gsv/releases/download/v5.9.0-beta.3/dsh-gsv-tts-5.9.0-beta.3.tgz
